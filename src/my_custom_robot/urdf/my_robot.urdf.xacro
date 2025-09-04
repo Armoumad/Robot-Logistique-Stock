@@ -1,0 +1,215 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="articubot_one_fixed_arm">
+
+  <!-- ================== PROPRIÉTÉS ================== -->
+  <xacro:property name="chassis_length"      value="0.254"/>
+  <xacro:property name="chassis_width"       value="0.203"/>
+  <xacro:property name="chassis_height"      value="0.0602"/>
+  <xacro:property name="chassis_mass"        value="1.0"/>
+
+  <xacro:property name="wheel_radius"        value="0.033"/>
+  <xacro:property name="wheel_thickness"     value="0.026"/>
+  <xacro:property name="wheel_mass"          value="0.05"/>
+
+  <xacro:property name="wheel_offset_x"      value="0.12"/>
+  <xacro:property name="wheel_offset_y"      value="0.125"/>
+  <xacro:property name="wheel_offset_z"      value="0.03"/>
+
+  <xacro:property name="pi"                  value="3.14159265359"/>
+
+  <!-- ================== BASE LINK ================== -->
+  <link name="base_link"/>
+
+  <!-- ================== MATÉRIAUX ================== -->
+  <material name="orange">
+    <color rgba="1 0.5 0 1"/>
+  </material>
+  <material name="blue">
+    <color rgba="0 0 1 1"/>
+  </material>
+
+  <!-- ================== CHÂSSIS ================== -->
+  <joint name="chassis_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="chassis"/>
+    <origin xyz="${-wheel_offset_x} 0 ${-wheel_offset_z}"/>
+  </joint>
+
+  <link name="chassis">
+    <!-- Inertie pour une simulation stable -->
+    <inertial>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <mass value="${chassis_mass}"/>
+      <!-- Inertie d'une boîte: Ixx = 1/12 m (y^2 + z^2), etc. -->
+      <inertia
+        ixx="${(1.0/12.0)*chassis_mass*(chassis_width*chassis_width + chassis_height*chassis_height)}"
+        iyy="${(1.0/12.0)*chassis_mass*(chassis_length*chassis_length + chassis_height*chassis_height)}"
+        izz="${(1.0/12.0)*chassis_mass*(chassis_length*chassis_length + chassis_width*chassis_width)}"
+        ixy="0" ixz="0" iyz="0"/>
+    </inertial>
+
+    <visual>
+      <origin xyz="${chassis_length/2} 0 ${chassis_height/2}" rpy="0 0 0"/>
+      <geometry>
+        <mesh filename="file://$(find my_custom_robot)/meshes/body.dae"/>
+      </geometry>
+      <material name="orange"/>
+    </visual>
+
+    <!-- Collision simplifiée (boîte) -->
+    <collision>
+      <origin xyz="${chassis_length/2} 0 ${chassis_height/2}" rpy="0 0 0"/>
+      <geometry>
+        <box size="${chassis_length} ${chassis_width} ${chassis_height}"/>
+      </geometry>
+    </collision>
+  </link>
+
+  <!-- ================== ROUES HAUT ================== -->
+  <joint name="left_up_wheel_joint" type="continuous">
+    <parent link="base_link"/>
+    <child link="left_up_wheel"/>
+    <origin xyz="${wheel_offset_x} ${wheel_offset_y} 0" rpy="-${pi/2} 0 0" />
+    <axis xyz="0 0 1"/>
+    <dynamics damping="0.1" friction="0.0"/>
+    <limit effort="10.0" velocity="100.0"/>
+  </joint>
+
+  <link name="left_up_wheel">
+    <inertial>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <mass value="${wheel_mass}"/>
+      <!-- Inertie d'un cylindre (axe Z) -->
+      <inertia
+        ixx="${(1.0/12.0)*wheel_mass*(3*wheel_radius*wheel_radius + wheel_thickness*wheel_thickness)}"
+        iyy="${(1.0/12.0)*wheel_mass*(3*wheel_radius*wheel_radius + wheel_thickness*wheel_thickness)}"
+        izz="${0.5*wheel_mass*wheel_radius*wheel_radius}"
+        ixy="0" ixz="0" iyz="0"/>
+    </inertial>
+
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <mesh filename="file://$(find my_custom_robot)/meshes/wheel4.dae"/>
+      </geometry>
+      <material name="blue"/>
+    </visual>
+
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <cylinder radius="${wheel_radius}" length="${wheel_thickness}"/>
+      </geometry>
+    </collision>
+  </link>
+
+  <joint name="right_up_wheel_joint" type="continuous">
+    <parent link="base_link"/>
+    <child link="right_up_wheel"/>
+    <origin xyz="${wheel_offset_x} ${-wheel_offset_y+0.013} 0" rpy="${pi/2} 0 0" />
+    <axis xyz="0 0 -1"/>
+    <dynamics damping="0.1" friction="0.0"/>
+    <limit effort="10.0" velocity="100.0"/>
+  </joint>
+
+  <link name="right_up_wheel">
+    <inertial>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <mass value="${wheel_mass}"/>
+      <inertia
+        ixx="${(1.0/12.0)*wheel_mass*(3*wheel_radius*wheel_radius + wheel_thickness*wheel_thickness)}"
+        iyy="${(1.0/12.0)*wheel_mass*(3*wheel_radius*wheel_radius + wheel_thickness*wheel_thickness)}"
+        izz="${0.5*wheel_mass*wheel_radius*wheel_radius}"
+        ixy="0" ixz="0" iyz="0"/>
+    </inertial>
+
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <mesh filename="file://$(find my_custom_robot)/meshes/wheel1.dae"/>
+      </geometry>
+      <material name="blue"/>
+    </visual>
+
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <cylinder radius="${wheel_radius}" length="${wheel_thickness}"/>
+      </geometry>
+    </collision>
+  </link>
+
+  <!-- ================== ROUES BAS ================== -->
+  <joint name="left_down_wheel_joint" type="continuous">
+    <parent link="base_link"/>
+    <child link="left_down_wheel"/>
+    <origin xyz="${-wheel_offset_x+0.05} ${wheel_offset_y} 0" rpy="-${pi/2} 0 0" />
+    <axis xyz="0 0 1"/>
+    <dynamics damping="0.1" friction="0.0"/>
+    <limit effort="10.0" velocity="100.0"/>
+  </joint>
+
+  <link name="left_down_wheel">
+    <inertial>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <mass value="${wheel_mass}"/>
+      <inertia
+        ixx="${(1.0/12.0)*wheel_mass*(3*wheel_radius*wheel_radius + wheel_thickness*wheel_thickness)}"
+        iyy="${(1.0/12.0)*wheel_mass*(3*wheel_radius*wheel_radius + wheel_thickness*wheel_thickness)}"
+        izz="${0.5*wheel_mass*wheel_radius*wheel_radius}"
+        ixy="0" ixz="0" iyz="0"/>
+    </inertial>
+
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <mesh filename="file://$(find my_custom_robot)/meshes/wheel2.dae"/>
+      </geometry>
+      <material name="blue"/>
+    </visual>
+
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <cylinder radius="${wheel_radius}" length="${wheel_thickness}"/>
+      </geometry>
+    </collision>
+  </link>
+
+  <joint name="right_down_wheel_joint" type="continuous">
+    <parent link="base_link"/>
+    <child link="right_down_wheel"/>
+    <origin xyz="${-wheel_offset_x+0.05} ${-wheel_offset_y+0.013} 0" rpy="${pi/2} 0 0" />
+    <axis xyz="0 0 -1"/>
+    <dynamics damping="0.1" friction="0.0"/>
+    <limit effort="10.0" velocity="100.0"/>
+  </joint>
+
+  <link name="right_down_wheel">
+    <inertial>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <mass value="${wheel_mass}"/>
+      <inertia
+        ixx="${(1.0/12.0)*wheel_mass*(3*wheel_radius*wheel_radius + wheel_thickness*wheel_thickness)}"
+        iyy="${(1.0/12.0)*wheel_mass*(3*wheel_radius*wheel_radius + wheel_thickness*wheel_thickness)}"
+        izz="${0.5*wheel_mass*wheel_radius*wheel_radius}"
+        ixy="0" ixz="0" iyz="0"/>
+    </inertial>
+
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <mesh filename="file://$(find my_custom_robot)/meshes/wheel3.dae"/>
+      </geometry>
+      <material name="blue"/>
+    </visual>
+
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <cylinder radius="${wheel_radius}" length="${wheel_thickness}"/>
+      </geometry>
+    </collision>
+  </link>
+
+</robot>
