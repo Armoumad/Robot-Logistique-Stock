@@ -1,0 +1,90 @@
+controller_manager:
+  ros__parameters:
+    update_rate: 100
+
+    joint_state_broadcaster:
+      type: joint_state_broadcaster/JointStateBroadcaster
+
+    diff_drive_controller:
+      type: diff_drive_controller/DiffDriveController
+
+    arm_controller:
+      type: joint_trajectory_controller/JointTrajectoryController
+
+    gripper_trajectory_controller:
+      type: joint_trajectory_controller/JointTrajectoryController
+
+# Diff drive (4 roues, 2 par côté)
+diff_drive_controller:
+  ros__parameters:
+    left_wheels:
+      - left_up_wheel_joint
+      - left_down_wheel_joint
+    right_wheels:
+      - right_up_wheel_joint
+      - right_down_wheel_joint
+
+    wheel_separation: 0.25            # ~ 2 * wheel_offset_y (ajustez si besoin)
+    wheel_radius: 0.033               # = wheel_radius
+    use_stamped_vel: true
+    publish_rate: 50.0
+    cmd_vel_timeout: 0.5
+
+    # Frames
+    base_frame_id: base_link
+    odom_frame_id: odom
+    enable_odom_tf: true
+
+    # Limitations
+    linear:
+      x:
+        has_velocity_limits: true
+        max_velocity: 0.6
+        has_acceleration_limits: true
+        max_acceleration: 1.2
+    angular:
+      z:
+        has_velocity_limits: true
+        max_velocity: 1.5
+        has_acceleration_limits: true
+        max_acceleration: 3.0
+
+# Bras
+arm_controller:
+  ros__parameters:
+    joints:
+      - shoulder_joint
+      - upper_arm_joint
+      - elbow_joint
+      - forearm_joint
+    command_interfaces: [position]
+    state_interfaces: [position, velocity]
+    state_publish_rate: 50.0
+    action_monitor_rate: 20.0
+    allow_partial_joints_goal: false
+    constraints:
+      stopped_velocity_tolerance: 0.01
+      goal_time: 0.0
+      shoulder_joint: {trajectory: 0.1, goal: 0.05}
+      upper_arm_joint: {trajectory: 0.1, goal: 0.05}
+      elbow_joint: {trajectory: 0.1, goal: 0.05}
+      forearm_joint: {trajectory: 0.1, goal: 0.05}
+
+# Gripper (tous les doigts)
+gripper_trajectory_controller:
+  ros__parameters:
+    joints:
+      - gripper_controller
+      - gripper_base_to_left2
+      - gripper_left3_to_left1
+      - gripper_base_to_right3
+      - gripper_base_to_right2
+      - gripper_right3_to_right1
+    command_interfaces: [position]
+    state_interfaces: [position, velocity]
+    state_publish_rate: 50.0
+    action_monitor_rate: 20.0
+    allow_partial_joints_goal: false
+    constraints:
+      stopped_velocity_tolerance: 0.05
+      goal_time: 0.0

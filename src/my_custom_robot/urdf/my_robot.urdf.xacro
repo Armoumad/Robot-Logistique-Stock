@@ -1,7 +1,12 @@
 <?xml version="1.0"?>
-<robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="articubot_one_fixed_arm">
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="my_custom_robot">
 
-  <!-- ================== PROPRIÉTÉS ================== -->
+  <!-- Macros d'inertie -->
+  <xacro:include filename="$(find my_custom_robot)/urdf/inertial_macros.xacro"/>
+
+  <!-- Paramètre: collision via meshes (true) ou primitives (false) -->
+  <xacro:property name="use_mesh_collision" value="true"/>
+
   <xacro:property name="chassis_length"      value="0.254"/>
   <xacro:property name="chassis_width"       value="0.203"/>
   <xacro:property name="chassis_height"      value="0.0602"/>
@@ -16,19 +21,52 @@
   <xacro:property name="wheel_offset_z"      value="0.03"/>
 
   <xacro:property name="pi"                  value="3.14159265359"/>
+  <xacro:property name="PI" value="3.1415926535897931"/>
 
-  <!-- ================== BASE LINK ================== -->
-  <link name="base_link"/>
+  <xacro:property name="base_height" value="0.1"/>
+  <xacro:property name="base_radius" value="0.05"/>
+  <xacro:property name="base_mass"   value="2.0"/>
 
-  <!-- ================== MATÉRIAUX ================== -->
+  <xacro:property name="shoulder_length" value="0.15"/>
+  <xacro:property name="shoulder_radius" value="0.035"/>
+  <xacro:property name="shoulder_mass"   value="1.5"/>
+
+  <xacro:property name="upper_arm_length" value="0.30"/>
+  <xacro:property name="upper_arm_radius" value="0.03"/>
+  <xacro:property name="upper_arm_mass"   value="1.2"/>
+
+  <xacro:property name="elbow_length" value="0.08"/>
+  <xacro:property name="elbow_radius" value="0.025"/>
+  <xacro:property name="elbow_mass"   value="0.8"/>
+
+  <xacro:property name="forearm_length" value="0.25"/>
+  <xacro:property name="forearm_radius" value="0.025"/>
+  <xacro:property name="forearm_mass"   value="1.0"/>
+
+  <xacro:property name="joint_effort"   value="50"/>
+  <xacro:property name="joint_velocity" value="2.0"/>
+  <xacro:property name="joint_damping"  value="0.1"/>
+  <xacro:property name="joint_friction" value="0.05"/>
+
+  <!-- Fixed material definitions -->
   <material name="orange">
-    <color rgba="1 0.5 0 1"/>
+    <color rgba="1.0 0.5 0.0 1.0"/>
   </material>
   <material name="blue">
-    <color rgba="0 0 1 1"/>
+    <color rgba="0.0 0.0 1.0 1.0"/>
+  </material>
+  <material name="red">
+    <color rgba="1.0 0.0 0.0 1.0"/>
+  </material>
+  <material name="grey">
+    <color rgba="0.5 0.5 0.5 1.0"/>
+  </material>
+  <material name="white">
+    <color rgba="1.0 1.0 1.0 1.0"/>
   </material>
 
-  <!-- ================== CHÂSSIS ================== -->
+  <link name="base_link"/>
+
   <joint name="chassis_joint" type="fixed">
     <parent link="base_link"/>
     <child link="chassis"/>
@@ -36,17 +74,10 @@
   </joint>
 
   <link name="chassis">
-    <!-- Inertie pour une simulation stable -->
-    <inertial>
-      <origin xyz="0 0 0" rpy="0 0 0"/>
-      <mass value="${chassis_mass}"/>
-      <!-- Inertie d'une boîte: Ixx = 1/12 m (y^2 + z^2), etc. -->
-      <inertia
-        ixx="${(1.0/12.0)*chassis_mass*(chassis_width*chassis_width + chassis_height*chassis_height)}"
-        iyy="${(1.0/12.0)*chassis_mass*(chassis_length*chassis_length + chassis_height*chassis_height)}"
-        izz="${(1.0/12.0)*chassis_mass*(chassis_length*chassis_length + chassis_width*chassis_width)}"
-        ixy="0" ixz="0" iyz="0"/>
-    </inertial>
+    <!-- Inertie stable (boîte) -->
+    <xacro:inertial_box mass="${chassis_mass}" sx="${chassis_length}" sy="${chassis_width}" sz="${chassis_height}">
+      <origin xyz="${chassis_length/2} 0 ${chassis_height/2}" rpy="0 0 0"/>
+    </xacro:inertial_box>
 
     <visual>
       <origin xyz="${chassis_length/2} 0 ${chassis_height/2}" rpy="0 0 0"/>
@@ -56,7 +87,7 @@
       <material name="orange"/>
     </visual>
 
-    <!-- Collision simplifiée (boîte) -->
+    <!-- Collision: boîte simple pour performance -->
     <collision>
       <origin xyz="${chassis_length/2} 0 ${chassis_height/2}" rpy="0 0 0"/>
       <geometry>
@@ -65,7 +96,7 @@
     </collision>
   </link>
 
-  <!-- ================== ROUES HAUT ================== -->
+  <!-- Roues haut -->
   <joint name="left_up_wheel_joint" type="continuous">
     <parent link="base_link"/>
     <child link="left_up_wheel"/>
@@ -74,29 +105,18 @@
     <dynamics damping="0.1" friction="0.0"/>
     <limit effort="10.0" velocity="100.0"/>
   </joint>
-
+  
   <link name="left_up_wheel">
-    <inertial>
+    <xacro:inertial_cylinder mass="${wheel_mass}" length="${wheel_thickness}" radius="${wheel_radius}">
       <origin xyz="0 0 0" rpy="0 0 0"/>
-      <mass value="${wheel_mass}"/>
-      <!-- Inertie d'un cylindre (axe Z) -->
-      <inertia
-        ixx="${(1.0/12.0)*wheel_mass*(3*wheel_radius*wheel_radius + wheel_thickness*wheel_thickness)}"
-        iyy="${(1.0/12.0)*wheel_mass*(3*wheel_radius*wheel_radius + wheel_thickness*wheel_thickness)}"
-        izz="${0.5*wheel_mass*wheel_radius*wheel_radius}"
-        ixy="0" ixz="0" iyz="0"/>
-    </inertial>
-
+    </xacro:inertial_cylinder>
     <visual>
-      <origin xyz="0 0 0" rpy="0 0 0"/>
       <geometry>
         <mesh filename="file://$(find my_custom_robot)/meshes/wheel4.dae"/>
       </geometry>
       <material name="blue"/>
     </visual>
-
     <collision>
-      <origin xyz="0 0 0" rpy="0 0 0"/>
       <geometry>
         <cylinder radius="${wheel_radius}" length="${wheel_thickness}"/>
       </geometry>
@@ -111,35 +131,25 @@
     <dynamics damping="0.1" friction="0.0"/>
     <limit effort="10.0" velocity="100.0"/>
   </joint>
-
+  
   <link name="right_up_wheel">
-    <inertial>
+    <xacro:inertial_cylinder mass="${wheel_mass}" length="${wheel_thickness}" radius="${wheel_radius}">
       <origin xyz="0 0 0" rpy="0 0 0"/>
-      <mass value="${wheel_mass}"/>
-      <inertia
-        ixx="${(1.0/12.0)*wheel_mass*(3*wheel_radius*wheel_radius + wheel_thickness*wheel_thickness)}"
-        iyy="${(1.0/12.0)*wheel_mass*(3*wheel_radius*wheel_radius + wheel_thickness*wheel_thickness)}"
-        izz="${0.5*wheel_mass*wheel_radius*wheel_radius}"
-        ixy="0" ixz="0" iyz="0"/>
-    </inertial>
-
+    </xacro:inertial_cylinder>
     <visual>
-      <origin xyz="0 0 0" rpy="0 0 0"/>
       <geometry>
         <mesh filename="file://$(find my_custom_robot)/meshes/wheel1.dae"/>
       </geometry>
       <material name="blue"/>
     </visual>
-
     <collision>
-      <origin xyz="0 0 0" rpy="0 0 0"/>
       <geometry>
         <cylinder radius="${wheel_radius}" length="${wheel_thickness}"/>
       </geometry>
     </collision>
   </link>
 
-  <!-- ================== ROUES BAS ================== -->
+  <!-- Roues bas -->
   <joint name="left_down_wheel_joint" type="continuous">
     <parent link="base_link"/>
     <child link="left_down_wheel"/>
@@ -148,28 +158,18 @@
     <dynamics damping="0.1" friction="0.0"/>
     <limit effort="10.0" velocity="100.0"/>
   </joint>
-
+  
   <link name="left_down_wheel">
-    <inertial>
+    <xacro:inertial_cylinder mass="${wheel_mass}" length="${wheel_thickness}" radius="${wheel_radius}">
       <origin xyz="0 0 0" rpy="0 0 0"/>
-      <mass value="${wheel_mass}"/>
-      <inertia
-        ixx="${(1.0/12.0)*wheel_mass*(3*wheel_radius*wheel_radius + wheel_thickness*wheel_thickness)}"
-        iyy="${(1.0/12.0)*wheel_mass*(3*wheel_radius*wheel_radius + wheel_thickness*wheel_thickness)}"
-        izz="${0.5*wheel_mass*wheel_radius*wheel_radius}"
-        ixy="0" ixz="0" iyz="0"/>
-    </inertial>
-
+    </xacro:inertial_cylinder>
     <visual>
-      <origin xyz="0 0 0" rpy="0 0 0"/>
       <geometry>
         <mesh filename="file://$(find my_custom_robot)/meshes/wheel2.dae"/>
       </geometry>
       <material name="blue"/>
     </visual>
-
     <collision>
-      <origin xyz="0 0 0" rpy="0 0 0"/>
       <geometry>
         <cylinder radius="${wheel_radius}" length="${wheel_thickness}"/>
       </geometry>
@@ -184,32 +184,531 @@
     <dynamics damping="0.1" friction="0.0"/>
     <limit effort="10.0" velocity="100.0"/>
   </joint>
-
+  
   <link name="right_down_wheel">
-    <inertial>
+    <xacro:inertial_cylinder mass="${wheel_mass}" length="${wheel_thickness}" radius="${wheel_radius}">
       <origin xyz="0 0 0" rpy="0 0 0"/>
-      <mass value="${wheel_mass}"/>
-      <inertia
-        ixx="${(1.0/12.0)*wheel_mass*(3*wheel_radius*wheel_radius + wheel_thickness*wheel_thickness)}"
-        iyy="${(1.0/12.0)*wheel_mass*(3*wheel_radius*wheel_radius + wheel_thickness*wheel_thickness)}"
-        izz="${0.5*wheel_mass*wheel_radius*wheel_radius}"
-        ixy="0" ixz="0" iyz="0"/>
-    </inertial>
-
+    </xacro:inertial_cylinder>
     <visual>
-      <origin xyz="0 0 0" rpy="0 0 0"/>
       <geometry>
         <mesh filename="file://$(find my_custom_robot)/meshes/wheel3.dae"/>
       </geometry>
       <material name="blue"/>
     </visual>
-
     <collision>
-      <origin xyz="0 0 0" rpy="0 0 0"/>
       <geometry>
         <cylinder radius="${wheel_radius}" length="${wheel_thickness}"/>
       </geometry>
     </collision>
   </link>
+
+  <!-- ================== BRAS SUR LE CHÂSSIS ================== -->
+  <joint name="arm_mount_fixed" type="fixed">
+    <parent link="chassis"/>
+    <child link="arm_base_link"/>
+    <origin xyz="${chassis_length/2} 0 ${chassis_height}" rpy="0 0 0"/>
+  </joint>
+
+  <link name="arm_base_link">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <box size="0.001 0.001 0.001"/>
+      </geometry>
+      <material name="grey"/>
+    </visual>
+    <!-- Inertie minime -->
+    <inertial>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <mass value="0.001"/>
+      <inertia ixx="1e-6" ixy="0" ixz="0" iyy="1e-6" iyz="0" izz="1e-6"/>
+    </inertial>
+  </link>
+
+  <!-- Épaule -->
+  <joint name="shoulder_joint" type="revolute">
+    <parent link="arm_base_link"/>
+    <child link="shoulder_link"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="0 0 1"/>
+    <limit lower="-${PI}" upper="${PI}" effort="300" velocity="1.0"/>
+    <dynamics damping="0.5" friction="0.1"/>
+  </joint>
+  
+  <link name="shoulder_link">
+    <!-- Visual (mesh) -->
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <mesh filename="file://$(find my_custom_robot)/meshes/bras/shoulder.dae"/>
+      </geometry>
+      <material name="blue"/>
+    </visual>
+    <!-- Collision alignée au mesh -->
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <xacro:if value="${use_mesh_collision}">
+          <mesh filename="file://$(find my_custom_robot)/meshes/bras/shoulder.dae"/>
+        </xacro:if>
+        <xacro:unless value="${use_mesh_collision}">
+          <box size="${2*shoulder_radius} ${2*shoulder_radius} ${shoulder_length}"/>
+        </xacro:unless>
+      </geometry>
+    </collision>
+    <!-- Inertie approximée -->
+    <xacro:inertial_box mass="${shoulder_mass}" sx="${2*shoulder_radius}" sy="${2*shoulder_radius}" sz="${shoulder_length}">
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+    </xacro:inertial_box>
+  </link>
+
+  <!-- Bras supérieur -->
+  <joint name="upper_arm_joint" type="revolute">
+    <parent link="shoulder_link"/>
+    <child link="upper_arm_link"/>
+    <origin xyz="0.03 0 0.02" rpy="0 0 0"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="-${PI/2}" upper="${PI/2}" effort="300" velocity="1.0"/>
+    <dynamics damping="0.5" friction="0.1"/>
+  </joint>
+  
+  <link name="upper_arm_link">
+    <visual>
+      <origin xyz="-0.03 0 -0.02" rpy="0 0 0"/>
+      <geometry>
+        <mesh filename="file://$(find my_custom_robot)/meshes/bras/elbow.dae"/>
+      </geometry>
+      <material name="red"/>
+    </visual>
+    <collision>
+      <origin xyz="-0.03 0 -0.02" rpy="0 0 0"/>
+      <geometry>
+        <xacro:if value="${use_mesh_collision}">
+          <mesh filename="file://$(find my_custom_robot)/meshes/bras/elbow.dae"/>
+        </xacro:if>
+        <xacro:unless value="${use_mesh_collision}">
+          <box size="${2*upper_arm_radius} ${2*upper_arm_radius} ${upper_arm_length}"/>
+        </xacro:unless>
+      </geometry>
+    </collision>
+    <xacro:inertial_box mass="${upper_arm_mass}" sx="${2*upper_arm_radius}" sy="${2*upper_arm_radius}" sz="${upper_arm_length}">
+      <origin xyz="-0.03 0 -0.02" rpy="0 0 0"/>
+    </xacro:inertial_box>
+  </link>
+
+  <!-- Coude -->
+  <joint name="elbow_joint" type="revolute">
+    <parent link="upper_arm_link"/>
+    <child link="elbow_link"/>
+    <origin xyz="0.04 0 0.176" rpy="0 0 0"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="-0.9" upper="1.240" effort="300" velocity="1.0"/>
+    <dynamics damping="0.3" friction="0.1"/>
+  </joint>
+  
+  <link name="elbow_link">
+    <visual>
+      <origin xyz="-0.08 0 -0.197" rpy="0 0 0"/>
+      <geometry>
+        <mesh filename="file://$(find my_custom_robot)/meshes/bras/upper.dae"/>
+      </geometry>
+      <material name="grey"/>
+    </visual>
+    <collision>
+      <origin xyz="-0.08 0 -0.197" rpy="0 0 0"/>
+      <geometry>
+        <xacro:if value="${use_mesh_collision}">
+          <mesh filename="file://$(find my_custom_robot)/meshes/bras/upper.dae"/>
+        </xacro:if>
+        <xacro:unless value="${use_mesh_collision}">
+          <box size="${2*elbow_radius} ${2*elbow_radius} ${elbow_length}"/>
+        </xacro:unless>
+      </geometry>
+    </collision>
+    <xacro:inertial_box mass="${elbow_mass}" sx="${2*elbow_radius}" sy="${2*elbow_radius}" sz="${elbow_length}">
+      <origin xyz="-0.08 0 -0.197" rpy="0 0 0"/>
+    </xacro:inertial_box>
+  </link>
+
+  <!-- Avant-bras -->
+  <joint name="forearm_joint" type="revolute">
+    <parent link="elbow_link"/>
+    <child link="forearm_link"/>
+    <origin xyz="0.13 0 0.03" rpy="0 0 0"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="-${PI/2}" upper="${PI/2}" effort="300" velocity="1.0"/>
+    <dynamics damping="0.3" friction="0.1"/>
+  </joint>
+  
+  <link name="forearm_link">
+    <visual>
+      <origin xyz="-0.216 0 -0.2278" rpy="0 0 0"/>
+      <geometry>
+        <mesh filename="file://$(find my_custom_robot)/meshes/bras/forearm.dae"/>
+      </geometry>
+      <material name="blue"/>
+    </visual>
+    <collision>
+      <origin xyz="-0.216 0 -0.2278" rpy="0 0 0"/>
+      <geometry>
+        <xacro:if value="${use_mesh_collision}">
+          <mesh filename="file://$(find my_custom_robot)/meshes/bras/forearm.dae"/>
+        </xacro:if>
+        <xacro:unless value="${use_mesh_collision}">
+          <box size="${2*forearm_radius} ${2*forearm_radius} ${forearm_length}"/>
+        </xacro:unless>
+      </geometry>
+    </collision>
+    <xacro:inertial_box mass="${forearm_mass}" sx="${2*forearm_radius}" sy="${2*forearm_radius}" sz="${forearm_length}">
+      <origin xyz="-0.216 0 -0.2278" rpy="0 0 0"/>
+    </xacro:inertial_box>
+  </link>
+
+  <!-- ====== GRIPPER ====== -->
+  <xacro:macro name="gripper_link_inertial">
+    <inertial>
+      <origin xyz="0.0 0.0 0.0" rpy="0 0 0"/>
+      <mass value="0.01"/>
+      <inertia ixx="0.000001" ixy="0.0" ixz="0.0" iyy="0.000001" iyz="0.0" izz="0.000001"/>
+    </inertial>
+  </xacro:macro>
+
+  <xacro:macro name="adaptive_gripper" params="parent prefix *origin">
+    <joint name="${prefix}gripper_attachment" type="fixed">
+      <parent link="${parent}"/>
+      <child link="${prefix}gripper_base"/>
+      <xacro:insert_block name="origin"/>
+    </joint>
+
+    <link name="${prefix}gripper_base">
+      <inertial>
+        <origin xyz="0.0 0 0.0" rpy="0 0 0"/>
+        <mass value="0.07"/>
+        <inertia ixx="0.000010725" ixy="0.0" ixz="0.0" iyy="0.000014392" iyz="0.0" izz="0.000018517"/>
+      </inertial>
+      <visual>
+        <geometry>
+          <mesh filename="file://$(find my_custom_robot)/meshes/bras/gripper_base.dae"/>
+        </geometry>
+        <origin xyz="0 0.0 -0.013" rpy="0 0 0"/>
+        <material name="grey"/>
+      </visual>
+      <collision>
+        <geometry>
+          <xacro:if value="${use_mesh_collision}">
+            <mesh filename="file://$(find my_custom_robot)/meshes/bras/gripper_base.dae"/>
+          </xacro:if>
+          <xacro:unless value="${use_mesh_collision}">
+            <box size="0.065 0.025 0.025"/>
+          </xacro:unless>
+        </geometry>
+        <origin xyz="0 0.0 -0.013" rpy="0 0 0"/>
+      </collision>
+    </link>
+
+    <!-- Gripper fingers -->
+    <link name="${prefix}gripper_left1">
+      <xacro:gripper_link_inertial/>
+      <visual>
+        <geometry>
+          <mesh filename="file://$(find my_custom_robot)/meshes/bras/gripper_left1.dae"/>
+        </geometry>
+        <origin xyz="0.039 -0.0133 -0.012" rpy="0 0 0"/>
+        <material name="white"/>
+      </visual>
+      <collision>
+        <geometry>
+          <mesh filename="file://$(find my_custom_robot)/meshes/bras/gripper_left1.dae"/>
+        </geometry>
+        <origin xyz="0.039 -0.0133 -0.012" rpy="0 0 0"/>
+      </collision>
+    </link>
+
+    <link name="${prefix}gripper_left2">
+      <xacro:gripper_link_inertial/>
+      <visual>
+        <geometry>
+          <mesh filename="file://$(find my_custom_robot)/meshes/bras/gripper_left2.dae"/>
+        </geometry>
+        <origin xyz="0.005 -0.0195 -0.012" rpy="0 0 0"/>
+        <material name="white"/>
+      </visual>
+      <collision>
+        <geometry>
+          <mesh filename="file://$(find my_custom_robot)/meshes/bras/gripper_left2.dae"/>
+        </geometry>
+        <origin xyz="0.005 -0.0195 -0.012" rpy="0 0 0"/>
+      </collision>
+    </link>
+
+    <link name="${prefix}gripper_left3">
+      <xacro:gripper_link_inertial/>
+      <visual>
+        <geometry>
+          <mesh filename="file://$(find my_custom_robot)/meshes/bras/gripper_left3.dae"/>
+        </geometry>
+        <origin xyz="0.012 0.0025 -0.012" rpy="0 0 0"/>
+        <material name="white"/>
+      </visual>
+      <collision>
+        <geometry>
+          <mesh filename="file://$(find my_custom_robot)/meshes/bras/gripper_left3.dae"/>
+        </geometry>
+        <origin xyz="0.012 0.0025 -0.012" rpy="0 0 0"/>
+      </collision>
+    </link>
+
+    <link name="${prefix}gripper_right1">
+      <xacro:gripper_link_inertial/>
+      <visual>
+        <geometry>
+          <mesh filename="file://$(find my_custom_robot)/meshes/bras/gripper_right1.dae"/>
+        </geometry>
+        <origin xyz="-0.039 -0.0133 -0.012" rpy="0 0 0"/>
+        <material name="white"/>
+      </visual>
+      <collision>
+        <geometry>
+          <mesh filename="file://$(find my_custom_robot)/meshes/bras/gripper_right1.dae"/>
+        </geometry>
+        <origin xyz="-0.039 -0.0133 -0.012" rpy="0 0 0"/>
+      </collision>
+    </link>
+
+    <link name="${prefix}gripper_right2">
+      <xacro:gripper_link_inertial/>
+      <visual>
+        <geometry>
+          <mesh filename="file://$(find my_custom_robot)/meshes/bras/gripper_right2.dae"/>
+        </geometry>
+        <origin xyz="-0.005 -0.0195 -0.012" rpy="0 0 0"/>
+        <material name="white"/>
+      </visual>
+      <collision>
+        <geometry>
+          <mesh filename="file://$(find my_custom_robot)/meshes/bras/gripper_right2.dae"/>
+        </geometry>
+        <origin xyz="-0.005 -0.0195 -0.012" rpy="0 0 0"/>
+      </collision>
+    </link>
+
+    <link name="${prefix}gripper_right3">
+      <xacro:gripper_link_inertial/>
+      <visual>
+        <geometry>
+          <mesh filename="file://$(find my_custom_robot)/meshes/bras/gripper_right3.dae"/>
+        </geometry>
+        <origin xyz="-0.012 0.0025 -0.012" rpy="0 0 0"/>
+        <material name="white"/>
+      </visual>
+      <collision>
+        <geometry>
+          <mesh filename="file://$(find my_custom_robot)/meshes/bras/gripper_right3.dae"/>
+        </geometry>
+        <origin xyz="-0.012 0.0025 -0.012" rpy="0 0 0"/>
+      </collision>
+    </link>
+
+    <!-- Joints du gripper -->
+    <joint name="${prefix}gripper_controller" type="revolute">
+      <axis xyz="0 0 1"/>
+      <limit effort="${joint_effort}" lower="-0.7" upper="0.15" velocity="${joint_velocity}"/>
+      <parent link="${prefix}gripper_base"/>
+      <child link="${prefix}gripper_left3"/>
+      <origin xyz="-0.012 0.005 0" rpy="0 0 0"/>
+      <dynamics damping="${joint_damping}" friction="${joint_friction}"/>
+    </joint>
+    
+    <joint name="${prefix}gripper_base_to_left2" type="revolute">
+      <axis xyz="0 0 1"/>
+      <limit effort="${joint_effort}" lower="-0.8" upper="0.5" velocity="${joint_velocity}"/>
+      <parent link="${prefix}gripper_base"/>
+      <child link="${prefix}gripper_left2"/>
+      <origin xyz="-0.005 0.027 0"/>
+      <mimic joint="${prefix}gripper_controller" multiplier="1.0" offset="0"/>
+      <dynamics damping="${joint_damping}" friction="${joint_friction}"/>
+    </joint>
+    
+    <joint name="${prefix}gripper_left3_to_left1" type="revolute">
+      <axis xyz="0 0 1"/>
+      <limit effort="${joint_effort}" lower="-0.5" upper="0.5" velocity="${joint_velocity}"/>
+      <parent link="${prefix}gripper_left3"/>
+      <child link="${prefix}gripper_left1"/>
+      <origin xyz="-0.027 0.016 0"/>
+      <mimic joint="${prefix}gripper_controller" multiplier="-1.0" offset="0"/>
+      <dynamics damping="${joint_damping}" friction="${joint_friction}"/>
+    </joint>
+    
+    <joint name="${prefix}gripper_base_to_right3" type="revolute">
+      <axis xyz="0 0 1"/>
+      <limit effort="${joint_effort}" lower="-0.15" upper="0.7" velocity="${joint_velocity}"/>
+      <parent link="${prefix}gripper_base"/>
+      <child link="${prefix}gripper_right3"/>
+      <origin xyz="0.012 0.005 0"/>
+      <mimic joint="${prefix}gripper_controller" multiplier="-1.0" offset="0"/>
+      <dynamics damping="${joint_damping}" friction="${joint_friction}"/>
+    </joint>
+    
+    <joint name="${prefix}gripper_base_to_right2" type="revolute">
+      <axis xyz="0 0 1"/>
+      <limit effort="${joint_effort}" lower="-0.5" upper="0.8" velocity="${joint_velocity}"/>
+      <parent link="${prefix}gripper_base"/>
+      <child link="${prefix}gripper_right2"/>
+      <origin xyz="0.005 0.027 0"/>
+      <mimic joint="${prefix}gripper_controller" multiplier="-1.0" offset="0"/>
+      <dynamics damping="${joint_damping}" friction="${joint_friction}"/>
+    </joint>
+    
+    <joint name="${prefix}gripper_right3_to_right1" type="revolute">
+      <axis xyz="0 0 1"/>
+      <limit effort="${joint_effort}" lower="-0.5" upper="0.5" velocity="${joint_velocity}"/>
+      <parent link="${prefix}gripper_right3"/>
+      <child link="${prefix}gripper_right1"/>
+      <origin xyz="0.027 0.016 0"/>
+      <mimic joint="${prefix}gripper_controller" multiplier="1.0" offset="0"/>
+      <dynamics damping="${joint_damping}" friction="${joint_friction}"/>
+    </joint>
+  </xacro:macro>
+
+  <!-- Instance du gripper sur l'avant-bras -->
+  <xacro:adaptive_gripper parent="forearm_link" prefix="">
+    <origin xyz="0.05 -0.004 0" rpy="0 0 -1.58"/>
+  </xacro:adaptive_gripper>
+
+  <!-- ================== ROS2 CONTROL ================== -->
+  <ros2_control name="RobotSystem" type="system">
+    <hardware>
+      <plugin>gazebo_ros2_control/GazeboSystem</plugin>
+    </hardware>
+
+    <!-- Roues: commande en vitesse -->
+    <joint name="left_up_wheel_joint">
+      <command_interface name="velocity"/>
+      <state_interface name="position"/>
+      <state_interface name="velocity"/>
+    </joint>
+    <joint name="right_up_wheel_joint">
+      <command_interface name="velocity"/>
+      <state_interface name="position"/>
+      <state_interface name="velocity"/>
+    </joint>
+    <joint name="left_down_wheel_joint">
+      <command_interface name="velocity"/>
+      <state_interface name="position"/>
+      <state_interface name="velocity"/>
+    </joint>
+    <joint name="right_down_wheel_joint">
+      <command_interface name="velocity"/>
+      <state_interface name="position"/>
+      <state_interface name="velocity"/>
+    </joint>
+
+    <!-- Bras: commande en position -->
+    <joint name="shoulder_joint">
+      <command_interface name="position">
+        <param name="min">-3.14159</param>
+        <param name="max">3.14159</param>
+      </command_interface>
+      <state_interface name="position"/>
+      <state_interface name="velocity"/>
+    </joint>
+    <joint name="upper_arm_joint">
+      <command_interface name="position">
+        <param name="min">-1.5708</param>
+        <param name="max">1.5708</param>
+      </command_interface>
+      <state_interface name="position"/>
+      <state_interface name="velocity"/>
+    </joint>
+    <joint name="elbow_joint">
+      <command_interface name="position">
+        <param name="min">-3.14159</param>
+        <param name="max">3.14159</param>
+      </command_interface>
+      <state_interface name="position"/>
+      <state_interface name="velocity"/>
+    </joint>
+    <joint name="forearm_joint">
+      <command_interface name="position">
+        <param name="min">-1.5708</param>
+        <param name="max">1.5708</param>
+      </command_interface>
+      <state_interface name="position"/>
+      <state_interface name="velocity"/>
+    </joint>
+
+    <!-- Gripper: exposer le contrôleur principal -->
+    <joint name="gripper_controller">
+      <command_interface name="position">
+        <param name="min">-0.7</param>
+        <param name="max">0.15</param>
+      </command_interface>
+      <state_interface name="position"/>
+      <state_interface name="velocity"/>
+    </joint>
+  </ros2_control>
+
+  <!-- ================== GAZEBO ================== -->
+  <gazebo>
+    <plugin filename="libgazebo_ros2_control.so" name="gazebo_ros2_control">
+      <parameters>$(find my_custom_robot)/config/controllers.yaml</parameters>
+    </plugin>
+  </gazebo>
+
+  <!-- Friction des roues pour éviter le patinage -->
+  <gazebo reference="left_up_wheel">
+    <mu1>1.2</mu1>
+    <mu2>1.2</mu2>
+  </gazebo>
+  <gazebo reference="right_up_wheel">
+    <mu1>1.2</mu1>
+    <mu2>1.2</mu2>
+  </gazebo>
+  <gazebo reference="left_down_wheel">
+    <mu1>1.2</mu1>
+    <mu2>1.2</mu2>
+  </gazebo>
+  <gazebo reference="right_down_wheel">
+    <mu1>1.2</mu1>
+    <mu2>1.2</mu2>
+  </gazebo>
+
+  <!-- Matériaux Gazebo -->
+  <gazebo reference="chassis">
+    <material>Gazebo/Orange</material>
+  </gazebo>
+  <gazebo reference="shoulder_link">
+    <material>Gazebo/Blue</material>
+  </gazebo>
+  <gazebo reference="upper_arm_link">
+    <material>Gazebo/Red</material>
+  </gazebo>
+  <gazebo reference="elbow_link">
+    <material>Gazebo/Grey</material>
+  </gazebo>
+  <gazebo reference="forearm_link">
+    <material>Gazebo/Blue</material>
+  </gazebo>
+  <gazebo reference="gripper_base">
+    <material>Gazebo/Grey</material>
+  </gazebo>
+  <gazebo reference="gripper_left1">
+    <material>Gazebo/White</material>
+  </gazebo>
+  <gazebo reference="gripper_left2">
+    <material>Gazebo/White</material>
+  </gazebo>
+  <gazebo reference="gripper_left3">
+    <material>Gazebo/White</material>
+  </gazebo>
+  <gazebo reference="gripper_right1">
+    <material>Gazebo/White</material>
+  </gazebo>
+  <gazebo reference="gripper_right2">
+    <material>Gazebo/White</material>
+  </gazebo>
+  <gazebo reference="gripper_right3">
+    <material>Gazebo/White</material>
+  </gazebo>
 
 </robot>
